@@ -2,11 +2,6 @@
 
 `Python 3.12` · `FastAPI` · `Modbus TCP` · `PostgreSQL 15` · `Docker Compose` · `Pytest: 12 passed`
 
-![Python](https://shields.io)
-![FastAPI](https://shields.io)
-![Modbus TCP](https://shields.io)
-![Docker](https://shields.io)
-![Tests](https://shields.io)
 
 Автономная промышленная платформа для физического моделирования, мониторинга и аналитики солнечных электростанций (СЭС) в режиме **цифрового двойника**.
 
