@@ -1,5 +1,7 @@
 # ☀️ SolarSim — Симулятор СЭС и цифровой двойник (pvlib + Modbus TCP)
 
+`Python 3.12` · `FastAPI` · `Modbus TCP` · `PostgreSQL 15` · `Docker Compose` · `Pytest: 12 passed`
+
 ![Python](https://shields.io)
 ![FastAPI](https://shields.io)
 ![Modbus TCP](https://shields.io)
