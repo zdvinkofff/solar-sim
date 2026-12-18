@@ -1,0 +1,16 @@
+pvlib
+pymodbus
+fastapi
+uvicorn
+sqlalchemy[asyncio]
+asyncpg
+aiosqlite
+pydantic-settings
+pandas
+numpy
+openpyxl
+jinja2
+httpx
+pytest
+pytest-asyncio
+python-multipart

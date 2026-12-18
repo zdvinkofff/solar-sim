@@ -1,0 +1,234 @@
+<!DOCTYPE html>
+<html lang="ru">
+<head>
+  <meta charset="utf-8" />
+  <title>SolarSim Live Dashboard</title>
+  <style>
+    * { box-sizing: border-box; font-family: system-ui, -apple-system, sans-serif; }
+    body { background: #f1f5f9; color: #1e293b; margin: 0; padding: 20px; }
+    .wrap { max-width: 1160px; margin: 0 auto; }
+    .header { display: flex; justify-content: space-between; align-items: center; margin-bottom: 14px; }
+    h1 { margin: 0; color: #1e3a8a; font-size: 24px; }
+    .sub { color: #64748b; font-size: 13px; margin-top: 3px; }
+    .badge { padding: 6px 14px; border-radius: 999px; font-size: 13px; font-weight: 600; background: #dcfce7; color: #166534; }
+    .badge.warn { background: #fee2e2; color: #991b1b; }
+    .panel { background: #fff; padding: 12px 16px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 14px; display: flex; flex-wrap: wrap; align-items: center; gap: 8px; }
+    .panel label { font-size: 12px; font-weight: 600; color: #475569; }
+    .panel input { padding: 5px 8px; border: 1px solid #cbd5e1; border-radius: 6px; font-size: 13px; }
+    .num { width: 76px; }
+    .preset-btn { background: #e2e8f0; color: #1e293b; padding: 6px 11px; border-radius: 6px; font-size: 12px; font-weight: 600; border: none; cursor: pointer; }
+    .preset-btn:hover { background: #cbd5e1; }
+    .grid { display: grid; grid-template-columns: repeat(4, 1fr); gap: 14px; margin-bottom: 14px; }
+    .card { background: #fff; padding: 15px; border-radius: 12px; border: 1px solid #e2e8f0; }
+    .card-label { font-size: 12px; color: #64748b; }
+    .card-val { font-size: 22px; font-weight: 700; margin-top: 4px; color: #0f172a; }
+    .chart-box { background: #fff; padding: 16px; border-radius: 12px; border: 1px solid #e2e8f0; margin-bottom: 14px; }
+    .legend { display: flex; justify-content: space-between; font-size: 13px; margin-bottom: 8px; }
+    .dot { display: inline-block; width: 12px; height: 12px; border-radius: 3px; margin-right: 6px; vertical-align: middle; }
+    canvas { width: 100%; height: 245px; display: block; background: #f8fafc; border-radius: 8px; }
+    .actions { display: flex; flex-wrap: wrap; gap: 8px; }
+    button.act { border: none; color: #fff; padding: 8px 14px; border-radius: 8px; font-size: 13px; font-weight: 600; cursor: pointer; }
+    button.act:hover { opacity: 0.9; }
+    .b-blue { background: #2563eb; } .b-indigo { background: #4f46e5; } .b-purple { background: #7c3aed; }
+    .b-amber { background: #d97706; } .b-slate { background: #475569; }
+    .b-green { background: #059669; } .b-teal { background: #0d9488; } .b-cyan { background: #0891b2; }
+  </style>
+</head>
+<body>
+  <div class="wrap">
+    <div class="header">
+      <div>
+        <h1>SolarSim Live Dashboard</h1>
+        <div id="statusLine" class="sub">Подключение к СЭС...</div>
+      </div>
+      <span id="faultBadge" class="badge">Режим: Штатная работа</span>
+    </div>
+
+    <div class="panel">
+      <label>СЭС:</label><input type="text" id="cfgName" style="width:110px" value="Voronezh" />
+      <label>Широта:</label><input type="number" step="0.001" id="cfgLat" class="num" value="51.672" />
+      <label>Долгота:</label><input type="number" step="0.001" id="cfgLon" class="num" value="39.184" />
+      <label>DC (кВт):</label><input type="number" id="cfgDc" class="num" value="110" />
+      <label>AC (кВт):</label><input type="number" id="cfgAc" class="num" value="100" />
+      <label>Наклон°:</label><input type="number" id="cfgTilt" class="num" style="width:58px" value="35" />
+      <label>Азимут°:</label><input type="number" id="cfgAz" class="num" style="width:64px" value="180" />
+      <button class="act b-slate" style="padding:6px 12px" onclick="saveStationCfg()">Применить СЭС</button>
+    </div>
+
+    <div class="panel">
+      <label>Период:</label>
+      <input type="date" id="startDate" min="2024-12-18" max="2026-12-18" value="2024-12-18" />
+      <span>—</span>
+      <input type="date" id="endDate" min="2024-12-18" max="2026-12-18" value="2026-12-18" />
+      <button class="preset-btn" onclick="setPresetDays(7)">7 дней</button>
+      <button class="preset-btn" onclick="setPresetDays(30)">30 дней</button>
+      <button class="preset-btn" onclick="setPresetDays(365)">1 год</button>
+      <button class="preset-btn" onclick="setPresetDays(730)">2 года</button>
+      <button class="act b-indigo" style="padding:6px 12px" onclick="runRangeBacktest()">Построить ряд</button>
+      <label style="margin-left:auto">Погода CSV:</label>
+      <input type="file" id="csvFile" accept=".csv" style="font-size:12px;width:190px" onchange="uploadCsv()" />
+      <span id="csvStatus" style="font-size:12px;color:#059669;font-weight:600"></span>
+    </div>
+
+    <div class="grid">
+      <div class="card"><div class="card-label">Performance Ratio (PR)</div><div id="kpiPr" class="card-val">-- %</div></div>
+      <div class="card"><div class="card-label">Specific Yield</div><div id="kpiYield" class="card-val">-- кВт·ч/кВт</div></div>
+      <div class="card"><div class="card-label">КИУМ (Capacity Factor)</div><div id="kpiCf" class="card-val">-- %</div></div>
+      <div class="card"><div class="card-label">Предотвращено CO₂</div><div id="kpiCo2" class="card-val">-- кг</div></div>
+    </div>
+
+    <div class="chart-box">
+      <div class="legend">
+        <div>
+          <span style="margin-right:16px"><i class="dot" style="background:#2563eb"></i>Факт AC (Modbus)</span>
+          <span><i class="dot" style="background:#dc2626"></i>Эталон AC (pvlib)</span>
+        </div>
+        <span id="chartScaleInfo" style="color:#64748b;font-weight:600">Загрузка...</span>
+      </div>
+      <canvas id="powerChart" width="1100" height="245"></canvas>
+    </div>
+
+    <div class="actions">
+      <button class="act b-blue" onclick="runStep()">Шаг Realtime (сегодня)</button>
+      <button id="autoBtn" class="act b-purple" onclick="toggleAuto()">Авто-симуляция: Старт</button>
+      <button class="act b-amber" onclick="setFault('shading', 0.4)">Затенение 40%</button>
+      <button class="act b-slate" onclick="setFault('none', 0.0)">Сбросить сбой</button>
+      <button class="act b-green" onclick="location.href='/api/reports/xlsx'">Excel (.xlsx)</button>
+      <button class="act b-teal" onclick="location.href='/api/reports/csv'">CSV</button>
+      <button class="act b-cyan" onclick="location.href='/api/reports/html'">HTML-отчёт</button>
+    </div>
+  </div>
+  <script>
+    let points = [], yUnit = 'МВт·ч', simHour = 6, autoTimer = null, uploadedCsvPath = null;
+
+    function setPresetDays(days) {
+      const end = new Date('2026-12-18T00:00:00Z');
+      const start = new Date(end.getTime() - days * 86400 * 1000);
+      document.getElementById('startDate').value = start.toISOString().slice(0, 10);
+      document.getElementById('endDate').value = end.toISOString().slice(0, 10);
+      runRangeBacktest();
+    }
+
+    function drawChart() {
+      const c = document.getElementById('powerChart');
+      const ctx = c.getContext('2d');
+      const w = c.width, h = c.height, pad = 46;
+      ctx.clearRect(0, 0, w, h);
+      const maxVal = points.length ? Math.max(10, Math.ceil(Math.max(...points.map(p => Math.max(p.ref, p.act))) * 1.15)) : 100;
+      ctx.strokeStyle = '#cbd5e1'; ctx.lineWidth = 1;
+      for (let i = 0; i <= 4; i++) {
+        const y = pad + (h - 2 * pad) * (i / 4);
+        ctx.beginPath(); ctx.moveTo(pad, y); ctx.lineTo(w - pad, y); ctx.stroke();
+        ctx.fillStyle = '#64748b'; ctx.font = '11px sans-serif';
+        ctx.fillText((maxVal * (1 - i / 4)).toFixed(1), 4, y + 4);
+      }
+      if (!points.length) return;
+      const stepX = points.length > 1 ? (w - 2 * pad) / (points.length - 1) : 0;
+      const plot = (key, color, dash) => {
+        ctx.save(); ctx.strokeStyle = color; ctx.lineWidth = 2.5;
+        if (dash) ctx.setLineDash([6, 4]);
+        ctx.beginPath();
+        points.forEach((p, idx) => {
+          const x = pad + idx * stepX;
+          const y = h - pad - (p[key] / maxVal) * (h - 2 * pad);
+          idx === 0 ? ctx.moveTo(x, y) : ctx.lineTo(x, y);
+        });
+        ctx.stroke(); ctx.restore();
+      };
+      plot('ref', '#dc2626', true);
+      plot('act', '#2563eb', false);
+      ctx.fillStyle = '#475569'; ctx.font = '11px sans-serif';
+      const labelStep = Math.max(1, Math.ceil(points.length / 12));
+      points.forEach((p, idx) => {
+        if (idx % labelStep === 0 || idx === points.length - 1) ctx.fillText(p.label, pad + idx * stepX - 18, h - 12);
+      });
+    }
+
+    async function refreshStatus() {
+      const r = await fetch('/api/status');
+      const s = await r.json();
+      document.getElementById('statusLine').innerText =
+        `Станция: ${s.station} (${s.latitude}, ${s.longitude}) | DC: ${s.dc_power_kw} кВт / AC: ${s.ac_power_kw} кВт | Modbus TCP: :${s.modbus_port}`;
+      const b = document.getElementById('faultBadge');
+      b.innerText = s.active_fault.mode === 'none' ? 'Режим: Штатная работа' : `Сбой: ${s.active_fault.mode} (${Math.round(s.active_fault.factor * 100)}%)`;
+      b.className = s.active_fault.mode === 'none' ? 'badge' : 'badge warn';
+    }
+
+    async function saveStationCfg() {
+      await fetch('/api/station/config', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          station_name: document.getElementById('cfgName').value,
+          latitude: parseFloat(document.getElementById('cfgLat').value),
+          longitude: parseFloat(document.getElementById('cfgLon').value),
+          dc_power_kw: parseFloat(document.getElementById('cfgDc').value),
+          ac_power_kw: parseFloat(document.getElementById('cfgAc').value),
+          tilt_deg: parseFloat(document.getElementById('cfgTilt').value),
+          azimuth_deg: parseFloat(document.getElementById('cfgAz').value)
+        })
+      });
+      await refreshStatus();
+      await runRangeBacktest();
+    }
+
+    async function uploadCsv() {
+      const inp = document.getElementById('csvFile');
+      if (!inp.files.length) return;
+      const fd = new FormData();
+      fd.append('file', inp.files[0]);
+      const r = await fetch('/api/weather/upload-csv', { method: 'POST', body: fd });
+      const res = await r.json();
+      uploadedCsvPath = res.csv_path;
+      document.getElementById('csvStatus').innerText = `Загружен (${res.bytes} Б)`;
+    }
+
+    async function runRangeBacktest() {
+      const s = document.getElementById('startDate').value, e = document.getElementById('endDate').value;
+      const r = await fetch('/api/simulation/backtest', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ start_date: `${s}T00:00:00Z`, end_date: `${e}T23:00:00Z` })
+      });
+      const k = await r.json();
+      document.getElementById('kpiPr').innerText = `${k.performance_ratio_pct} %`;
+      document.getElementById('kpiYield').innerText = `${k.specific_yield_kwh_kwp} кВт·ч/кВт`;
+      document.getElementById('kpiCf').innerText = `${k.capacity_factor_pct} %`;
+      document.getElementById('kpiCo2').innerText = `${k.co2_avoided_kg} кг`;
+      points = k.series || []; yUnit = k.unit || 'кВт';
+      document.getElementById('chartScaleInfo').innerText = `Период: ${s} → ${e} (${points.length} точек, ${yUnit})`;
+      drawChart();
+    }
+
+    async function runStep() {
+      const h = String(simHour).padStart(2, '0');
+      simHour = simHour >= 20 ? 6 : simHour + 1;
+      const r = await fetch('/api/simulation/step', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ timestamp: `2026-12-18T${h}:00:00Z`, csv_path: uploadedCsvPath })
+      });
+      const res = await r.json();
+      if (points.length > 24) points = [];
+      points.push({ label: `${h}:00`, act: res.telemetry.actual_ac_power, ref: res.telemetry.reference_ac_power });
+      document.getElementById('chartScaleInfo').innerText = 'Режим Realtime: 18.12.2026 (кВт)';
+      drawChart();
+    }
+
+    function toggleAuto() {
+      const btn = document.getElementById('autoBtn');
+      if (autoTimer) { clearInterval(autoTimer); autoTimer = null; btn.innerText = 'Авто-симуляция: Старт'; }
+      else { runStep(); autoTimer = setInterval(runStep, 1200); btn.innerText = 'Авто-симуляция: Пауза'; }
+    }
+
+    async function setFault(mode, factor) {
+      await fetch('/api/faults', {
+        method: 'POST', headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({ mode, factor })
+      });
+      await refreshStatus();
+      await runRangeBacktest();
+    }
+
+    refreshStatus();
+    runRangeBacktest();
+  </script>
+</body>
+</html>
